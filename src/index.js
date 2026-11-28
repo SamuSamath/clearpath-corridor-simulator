@@ -1,9 +1,10 @@
+import 'dotenv/config';
+
 /**
  * FILE: src/index.js
  * PURPOSE: Composition root. Wires config, Kafka publisher, simulation engines and control API, then runs until signalled.
  * CONNECTS TO: src/config/env.js, src/messaging/KafkaTelemetryPublisher.js, src/simulation/* (coordinator and engines), src/api/ControlHttpServer.js
  */
-import 'dotenv/config';
 import { loadConfig } from './config/env.js';
 import { KafkaTelemetryPublisher } from './messaging/KafkaTelemetryPublisher.js';
 import { SimulationCoordinator } from './simulation/SimulationCoordinator.js';

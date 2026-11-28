@@ -7,7 +7,7 @@ import 'dotenv/config';
  */
 
 const REQUIRED_VARS = ['KAFKA_BROKER', 'KAFKA_USERNAME', 'KAFKA_PASSWORD', 'TEAM_PREFIX'];
-const SASL_MECHANISMS = ['scram-sha-256', 'scram-sha-512'];
+const SASL_MECHANISMS = ['plain', 'scram-sha-256', 'scram-sha-512'];
 const DEFAULT_SASL_MECHANISM = 'scram-sha-256';
 const DEFAULT_PORT = 8080;
 const MAX_PORT = 65535;
@@ -50,16 +50,44 @@ function findMissing(env) {
 }
 
 /**
- * Reads KAFKA_SASL_MECHANISM, defaulting when unset.
+ * Reads KAFKA_SASL_MECHANISM, trimmed and lower-cased so padded or upper-case values
+ * still match. Defaults when unset.
  * @param {Record<string, string | undefined>} env
  * @returns {string}
  */
 function readSaslMechanism(env) {
-  const mechanism = readTrimmed(env, 'KAFKA_SASL_MECHANISM') || DEFAULT_SASL_MECHANISM;
+  const mechanism = (readTrimmed(env, 'KAFKA_SASL_MECHANISM') || DEFAULT_SASL_MECHANISM).toLowerCase();
   if (!SASL_MECHANISMS.includes(mechanism)) {
-    throw new Error('Invalid environment variable KAFKA_SASL_MECHANISM: must be scram-sha-256 or scram-sha-512');
+    throw new Error('Invalid environment variable KAFKA_SASL_MECHANISM: must be plain, scram-sha-256 or scram-sha-512');
   }
   return mechanism;
+}
+
+/**
+ * Reads a true/false flag, case-insensitively. Unset or blank yields the fallback.
+ * @param {Record<string, string | undefined>} env
+ * @param {string} name
+ * @param {boolean} fallback
+ * @returns {boolean}
+ */
+function readBoolean(env, name, fallback) {
+  const raw = readTrimmed(env, name).toLowerCase();
+  if (raw === '') return fallback;
+  if (raw !== 'true' && raw !== 'false') {
+    throw new Error(`Invalid environment variable ${name}: must be true or false`);
+  }
+  return raw === 'true';
+}
+
+/**
+ * Builds the kafkajs `ssl` option. SASL_PLAINTEXT (the Condense default) needs `false`;
+ * TLS gets an options object so the certificate policy is explicit.
+ * @param {Record<string, string | undefined>} env
+ * @returns {false | Readonly<{ rejectUnauthorized: boolean }>}
+ */
+function readSsl(env) {
+  if (!readBoolean(env, 'KAFKA_SSL', false)) return false;
+  return Object.freeze({ rejectUnauthorized: readBoolean(env, 'KAFKA_SSL_REJECT_UNAUTHORIZED', false) });
 }
 
 /**
@@ -84,7 +112,7 @@ function readInteger(env, name, fallback, { min, max, rule }) {
  * Validates environment variables and builds the runtime config.
  * Error messages name variables only, never their values.
  * @param {Record<string, string | undefined>} [env=process.env]
- * @returns {Readonly<{ brokers: readonly string[], saslMechanism: string, username: string, password: string, teamPrefix: string, port: number, tickIntervalMs: number }>}
+ * @returns {Readonly<{ kafka: Readonly<{ brokers: readonly string[], ssl: false | Readonly<{ rejectUnauthorized: boolean }>, sasl: Readonly<{ mechanism: string, username: string, password: string }> }>, teamPrefix: string, port: number, tickIntervalMs: number }>}
  * @throws {Error} When a required variable is missing or any optional variable is invalid.
  */
 export function loadConfig(env = process.env) {
@@ -95,10 +123,15 @@ export function loadConfig(env = process.env) {
 
   // Password is kept untrimmed: leading or trailing spaces may be part of the secret.
   return Object.freeze({
-    brokers: Object.freeze(parseBrokers(readTrimmed(env, 'KAFKA_BROKER'))),
-    saslMechanism: readSaslMechanism(env),
-    username: readTrimmed(env, 'KAFKA_USERNAME'),
-    password: env.KAFKA_PASSWORD,
+    kafka: Object.freeze({
+      brokers: Object.freeze(parseBrokers(readTrimmed(env, 'KAFKA_BROKER'))),
+      ssl: readSsl(env),
+      sasl: Object.freeze({
+        mechanism: readSaslMechanism(env),
+        username: readTrimmed(env, 'KAFKA_USERNAME'),
+        password: env.KAFKA_PASSWORD,
+      }),
+    }),
     teamPrefix: readTrimmed(env, 'TEAM_PREFIX'),
     port: readInteger(env, 'PORT', DEFAULT_PORT, { min: 1, max: MAX_PORT, rule: 'an integer from 1 to 65535' }),
     tickIntervalMs: readInteger(env, 'TICK_INTERVAL_MS', DEFAULT_TICK_INTERVAL_MS, {

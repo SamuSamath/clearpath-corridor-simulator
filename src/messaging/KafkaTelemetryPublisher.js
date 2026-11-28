@@ -3,27 +3,32 @@
  * PURPOSE: Publish ambulance telemetry, road-user state and junction state to the team's Kafka topics.
  * CONNECTS TO: src/config/env.js (config shape), src/simulation/SimulationCoordinator.js (publisher interface), kafkajs
  */
-import { Kafka } from 'kafkajs';
+import { Kafka, Partitioners } from 'kafkajs';
 
-const CLIENT_ID = 'clearpath-corridor-simulator';
 const PRODUCER_RETRIES = 15;
 
 /**
- * Builds a Kafka client from loaded config. Credentials are passed through and never logged.
- * @param {{ brokers: string[], saslMechanism: string, username: string, password: string }} config
+ * Builds kafkajs client options from loaded config. The clientId stays inside the team's
+ * ACL prefix. Credentials are passed through and never logged.
+ * @param {{ teamPrefix: string, kafka: { brokers: string[], ssl: false | object, sasl: object } }} config
+ * @returns {{ clientId: string, brokers: string[], ssl: false | object, sasl: object }}
+ */
+export function buildKafkaOptions(config) {
+  return {
+    clientId: `${config.teamPrefix}-corridor-simulator`,
+    brokers: config.kafka.brokers,
+    ssl: config.kafka.ssl,
+    sasl: config.kafka.sasl,
+  };
+}
+
+/**
+ * Builds a Kafka client from loaded config.
+ * @param {object} config Output of loadConfig.
  * @returns {Kafka}
  */
 function buildKafka(config) {
-  return new Kafka({
-    clientId: CLIENT_ID,
-    brokers: config.brokers,
-    ssl: true,
-    sasl: {
-      mechanism: config.saslMechanism,
-      username: config.username,
-      password: config.password,
-    },
-  });
+  return new Kafka(buildKafkaOptions(config));
 }
 
 /**
@@ -54,7 +59,11 @@ export class KafkaTelemetryPublisher {
    */
   constructor({ config, kafka } = {}) {
     const client = kafka ?? buildKafka(config);
-    this.producer = client.producer({ retry: { retries: PRODUCER_RETRIES } });
+    this.producer = client.producer({
+      retry: { retries: PRODUCER_RETRIES },
+      // Legacy partitioner keeps key-to-partition mapping stable and silences kafkajs v2 warning.
+      createPartitioner: Partitioners.LegacyPartitioner,
+    });
     this.topics = Object.freeze({
       telemetry: `${config.teamPrefix}.ambulance-telemetry`,
       roadUsers: `${config.teamPrefix}.road-users-state`,
