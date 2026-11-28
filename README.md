@@ -1,6 +1,15 @@
 # ClearPath Corridor Simulator (Condense Input Connector)
 
-Phase 1 of the ClearPath pipeline. This service is a **Condense input connector**: it generates synthetic ambulance and traffic telemetry for corridor `BLR-CORRIDOR-01` (Koramangala to Indiranagar, 4 segments, 4 signalised junctions) and publishes it to Kafka topics on the team's Condense cluster. Downstream, `clearpath-corridor-router` (Transform) and `clearpath-ws-gateway` (WebSocket and REST) consume these topics. Those two services are not part of this phase.
+Architecture: see [ARCHITECTURE.md](./ARCHITECTURE.md) (service level) and the [system architecture](https://github.com/SamuSamath/ClearPath/blob/main/ARCHITECTURE.md) (dual-plane design, Condense deployment matrix, topic contract).
+
+```mermaid
+flowchart LR
+  SIM[Simulator - Input Connector] --> K[(Kafka topics)] --> RT[Router - Transform] --> K
+  K --> GW[Gateway - Output Connector] --> UI[ClearPath UI on Vercel]
+  UI -->|REST control| GW --> SIM
+```
+
+Phase 1 of the ClearPath pipeline. This service is a **Condense input connector**: it generates synthetic ambulance and traffic telemetry for corridor `BLR-CORRIDOR-01` (Koramangala to Indiranagar, 4 segments, 4 signalised junctions) and publishes it to Kafka topics on the team's Condense cluster. Downstream, `clearpath-corridor-router` (Transform) and `clearpath-ws-gateway` (WebSocket and REST) consume these topics. Both are built and documented in their own repositories.
 
 ## Scope and disclaimers
 
