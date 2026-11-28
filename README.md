@@ -76,4 +76,3 @@ npm test          # node --test: fleet, pause/clamp, GPS override, cadence, HTTP
 npm start         # needs a populated .env with real Condense credentials
 ```
 
-Docker: `docker build -t clearpath-corridor-simulator .` then `docker run --env-file .env -p 8080:8080 clearpath-corridor-simulator`. **Not verified in this environment** (Docker is not installed here).

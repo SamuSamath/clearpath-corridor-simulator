@@ -17,4 +17,4 @@
 - Error messages name env variables, never values.
 - Tests: `npm test`. No live Kafka test exists.
 
-**Not verified:** Docker build, live Condense broker connectivity.
+**Not verified:** live Condense broker connectivity.
