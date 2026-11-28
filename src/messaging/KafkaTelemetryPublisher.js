@@ -14,11 +14,14 @@ const PRODUCER_RETRIES = 15;
  * @returns {{ clientId: string, brokers: string[], ssl: false | object, sasl: object }}
  */
 export function buildKafkaOptions(config) {
+  // kafkajs writes authenticationProvider onto the sasl object it receives, so it needs fresh,
+  // extensible copies: the loaded config is frozen and that write would throw at connect time.
+  const { brokers, ssl, sasl } = config.kafka;
   return {
     clientId: `${config.teamPrefix}-corridor-simulator`,
-    brokers: config.kafka.brokers,
-    ssl: config.kafka.ssl,
-    sasl: config.kafka.sasl,
+    brokers: [...brokers],
+    ssl: typeof ssl === 'object' && ssl !== null ? { ...ssl } : ssl,
+    sasl: { ...sasl },
   };
 }
 

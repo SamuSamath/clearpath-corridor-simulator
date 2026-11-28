@@ -24,7 +24,37 @@ describe('buildKafkaOptions', () => {
     const opts = buildKafkaOptions(loadConfig({ ...ENV, KAFKA_SSL: 'true' }));
     assert.deepEqual(opts.ssl, { rejectUnauthorized: false });
   });
+
+  it('gives kafkajs extensible sasl, ssl and brokers even when the config is deeply frozen', () => {
+    const config = deepFreeze({
+      teamPrefix: 'team',
+      kafka: {
+        brokers: ['b1:9093'],
+        ssl: { rejectUnauthorized: false },
+        sasl: { mechanism: 'scram-sha-512', username: 'u', password: 'p' },
+      },
+    });
+    const opts = buildKafkaOptions(config);
+    assert.equal(Object.isExtensible(opts.sasl), true);
+    assert.equal(Object.isExtensible(opts.ssl), true);
+    assert.notEqual(opts.sasl, config.kafka.sasl);
+    opts.sasl.authenticationProvider = () => {};
+    assert.equal(config.kafka.sasl.authenticationProvider, undefined);
+    assert.doesNotThrow(() => opts.brokers.push('b2:9093'));
+  });
 });
+
+/**
+ * Recursively freezes an object graph, so tests can prove the publisher copes with frozen input.
+ * @param {object} obj
+ * @returns {object}
+ */
+function deepFreeze(obj) {
+  for (const value of Object.values(obj)) {
+    if (typeof value === 'object' && value !== null) deepFreeze(value);
+  }
+  return Object.freeze(obj);
+}
 
 describe('KafkaTelemetryPublisher producer options', () => {
   it('sets the legacy partitioner and the 15 retry budget', () => {
