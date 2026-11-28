@@ -1,3 +1,5 @@
+import 'dotenv/config';
+
 /**
  * FILE: src/config/env.js
  * PURPOSE: Validate process environment variables and return a frozen runtime config.
