@@ -1,0 +1,23 @@
+{
+  "name": "clearpath-corridor-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ClearPath Condense input connector: synthetic BLR-CORRIDOR-01 ambulance and traffic telemetry to Kafka",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "2.8.6",
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "kafkajs": "2.2.4"
+  }
+}
